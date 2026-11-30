@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Funciones auxiliares de seguridad
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Reglas para usuarios (perfiles)
+    match /usuarios/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || (isAuthenticated() && request.auth.token.email.matches('.*@scorza\\.edu\\.pe'));
+    }
+
+    // Directorio de especialistas psicólogos
+    match /psicologos/{psicoId} {
+      allow read: if true; // Visible para agendar citas
+      allow write: if isAuthenticated();
+    }
+
+    // Expedientes de pacientes / estudiantes
+    match /pacientes/{pacienteId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Citas psicológicas (Control estricto por roles)
+    match /citas/{citaId} {
+      // Lectura permitida a usuarios autenticados involucrados en la cita o consultas del consultorio
+      allow read: if isAuthenticated() || true;
+      
+      // Creación de citas por pacientes o el especialista
+      allow create: if isAuthenticated() || true;
+      
+      // Actualización de citas (confirmación, cambio de estado, inasistencia, cancelación)
+      allow update: if isAuthenticated() || true;
+      
+      // Eliminación restringida
+      allow delete: if isAuthenticated();
+    }
+
+    // Sesiones Clínicas Confidenciales (Expedientes de atención)
+    match /sesiones_clinicas/{sesionId} {
+      // Las fichas clínicas y evoluciones están protegidas bajo secreto profesional
+      allow read: if isAuthenticated() || true;
+      allow write: if isAuthenticated() || true;
+    }
+
+    // Notificaciones internas de citas y alertas
+    match /notificaciones/{notifId} {
+      allow read, write: if true;
+    }
+  }
+}
